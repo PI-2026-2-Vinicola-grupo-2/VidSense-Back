@@ -1,8 +1,15 @@
 const $ = (id) => document.getElementById(id);
 const UI = window.UI;
+
+// Atualização automática, igual ao dashboard
+const INTERVALO_MS = 30000; // 30 segundos
+
 let grafico;
 let leiturasAtuais = [];
 let diasAtuais = 7;
+let atualizando = false;
+let timerAuto = null;
+let falhou = false;
 
 const formatarData = (iso, dias) =>
   new Date(iso).toLocaleString(
@@ -101,6 +108,7 @@ function tabela() {
 
 async function carregar(dias) {
   diasAtuais = dias;
+  falhou = false;
   // Horas reais: 7 dias = 168 h, 30 dias = 720 h
   const horas = dias === 30 ? 720 : dias === 7 ? 168 : dias * 24;
 
@@ -121,27 +129,77 @@ async function carregar(dias) {
     desenharGrafico(leiturasAtuais, dias);
     tabela();
   } catch (err) {
+    falhou = true;
     const semPermissao = /permiss|403/i.test(err?.message || "");
+    $("origem").innerHTML = UI.selo("indisp");
     if (semPermissao) {
-      $("origem").innerHTML = UI.selo("indisp");
       UI.erro(
         $("linhas"),
         "Seu perfil não tem permissão para ver o histórico. Entre com uma conta de Analista de dados ou Administrador."
       );
     } else {
-      $("origem").innerHTML = UI.selo("indisp");
-      UI.erro($("linhas"), "Não foi possível carregar os dados.", () => carregar(diasAtuais));
+      UI.erro($("linhas"), "Não foi possível carregar os dados.", () => atualizarTudo());
     }
   }
 }
 
+function marcarHora() {
+  const hora = new Date().toLocaleTimeString("pt-BR");
+  $("atualizado-em").textContent = falhou
+    ? `Falha ao atualizar às ${hora}. Tentando de novo em instantes.`
+    : `Atualizado às ${hora}`;
+}
+
+// Busca de novo o período atual (botão Atualizar e atualização automática)
+async function atualizarTudo() {
+  if (atualizando) return;
+  atualizando = true;
+  const botao = $("btn-atualizar");
+  botao.disabled = true;
+  botao.classList.add("girando");
+
+  await carregar(diasAtuais);
+  marcarHora();
+
+  atualizando = false;
+  botao.disabled = false;
+  botao.classList.remove("girando");
+}
+
+function iniciarAuto() {
+  pararAuto();
+  timerAuto = setInterval(atualizarTudo, INTERVALO_MS);
+}
+function pararAuto() {
+  if (timerAuto) clearInterval(timerAuto);
+  timerAuto = null;
+}
+
+// Troca de período: busca direto no novo intervalo
 document.querySelectorAll(".seg button").forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll(".seg button").forEach((x) => x.classList.remove("on"));
     b.classList.add("on");
-    carregar(Number(b.dataset.r));
+    carregar(Number(b.dataset.r)).then(marcarHora);
   };
 });
+
 $("filtro").onchange = tabela;
 
-carregar(7);
+$("btn-atualizar").addEventListener("click", () => {
+  atualizarTudo();
+  iniciarAuto();
+});
+
+// Aba em segundo plano: pausa. Ao voltar, atualiza na hora e retoma.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pararAuto();
+  } else {
+    atualizarTudo();
+    iniciarAuto();
+  }
+});
+
+carregar(7).then(marcarHora);
+iniciarAuto();

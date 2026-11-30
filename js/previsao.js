@@ -1,6 +1,13 @@
 const $ = (id) => document.getElementById(id);
 const UI = window.UI;
 
+// Atualização automática, igual ao dashboard
+const INTERVALO_MS = 30000; // 30 segundos
+
+let atualizando = false;
+let timerAuto = null;
+let falhou = false;
+
 function dataLabel(iso) {
   if (!iso) return "--";
   const d = new Date(`${iso}T12:00:00`);
@@ -39,6 +46,7 @@ function desenharDias(dados) {
 }
 
 async function carregar() {
+  falhou = false;
   UI.carregando($("dias"), "Carregando previsão...");
   try {
     const dados = await apiFetch("/previsao/janela-colheita");
@@ -49,12 +57,60 @@ async function carregar() {
     desenharOrigem(dados);
     desenharDias(dados);
   } catch (e) {
+    falhou = true;
     $("janela").textContent = "--";
     $("melhor").textContent = "--";
     $("confianca").textContent = "--";
     $("origem").innerHTML = UI.selo("indisp");
-    UI.erro($("dias"), "Não foi possível carregar a previsão de colheita no momento.", carregar);
+    UI.erro($("dias"), "Não foi possível carregar a previsão de colheita no momento.", () => atualizarTudo());
   }
 }
 
-carregar();
+function marcarHora() {
+  const hora = new Date().toLocaleTimeString("pt-BR");
+  $("atualizado-em").textContent = falhou
+    ? `Falha ao atualizar às ${hora}. Tentando de novo em instantes.`
+    : `Atualizado às ${hora}`;
+}
+
+async function atualizarTudo() {
+  if (atualizando) return;
+  atualizando = true;
+  const botao = $("btn-atualizar");
+  botao.disabled = true;
+  botao.classList.add("girando");
+
+  await carregar();
+  marcarHora();
+
+  atualizando = false;
+  botao.disabled = false;
+  botao.classList.remove("girando");
+}
+
+function iniciarAuto() {
+  pararAuto();
+  timerAuto = setInterval(atualizarTudo, INTERVALO_MS);
+}
+function pararAuto() {
+  if (timerAuto) clearInterval(timerAuto);
+  timerAuto = null;
+}
+
+$("btn-atualizar").addEventListener("click", () => {
+  atualizarTudo();
+  iniciarAuto();
+});
+
+// Aba em segundo plano: pausa. Ao voltar, atualiza na hora e retoma.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pararAuto();
+  } else {
+    atualizarTudo();
+    iniciarAuto();
+  }
+});
+
+carregar().then(marcarHora);
+iniciarAuto();

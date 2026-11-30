@@ -1,6 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const UI = window.UI;
 
+// Atualização automática, igual ao dashboard
+const INTERVALO_MS = 30000; // 30 segundos
+
 /* =====================================================================
    FONTE DOS DADOS
    Mercado vem da API (/mercado/resumo), que hoje devolve dados simulados.
@@ -9,6 +12,13 @@ const UI = window.UI;
    ===================================================================== */
 const USAR_DADOS_EXEMPLO = false;
 const ENDPOINT_MERCADO = "/mercado/resumo";
+
+let atualizando = false;
+let timerAuto = null;
+let falhou = false;
+let dadosMercado = null; // último mercado recebido, para redesenhar o gráfico de preço
+let periodoMercado = 30; // 30 ou 90 dias no gráfico de preço
+const graficos = {};
 
 // ---------- Dados de exemplo (valores fictícios, só para o layout) ----------
 function isoDia(deslocamento) {
@@ -98,7 +108,6 @@ const dataCurta = (iso) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 const CORES = { roxo: "#7c3aed", laranja: "#fb923c", verde: "#16a34a", rosa: "#ec4899" };
-const graficos = {};
 
 function criarGrafico(id, config) {
   if (graficos[id]) graficos[id].destroy();
@@ -143,14 +152,7 @@ function desenharMercado(m) {
     $("m-destino-t").textContent = `${inteiro(destinos[0].toneladas)} t (${Math.round((destinos[0].toneladas / total) * 100)}% da demanda)`;
   }
 
-  desenharPreco(serie, 30);
-  document.querySelectorAll("#periodo button").forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll("#periodo button").forEach((x) => x.classList.remove("on"));
-      b.classList.add("on");
-      desenharPreco(serie, Number(b.dataset.d));
-    };
-  });
+  desenharPreco(serie, periodoMercado);
 
   criarGrafico("g-demanda", {
     type: "bar",
@@ -237,13 +239,75 @@ function desenharLogistica(l) {
   });
 }
 
-// ---------- Início ----------
-UI.carregando($("l-linhas"), "Carregando embarques...");
+// ---------- Atualização ----------
+function marcarHora() {
+  const hora = new Date().toLocaleTimeString("pt-BR");
+  $("atualizado-em").textContent = falhou
+    ? `Falha ao atualizar às ${hora}. Mostrando os últimos dados.`
+    : `Atualizado às ${hora}`;
+}
 
-carregarDados().then(({ mercado, logistica, origem }) => {
-  $("selo-fonte").innerHTML = `
-    <span class="rot">Mercado</span> ${UI.selo(origem.mercado)}
-    <span class="rot">Logística</span> ${UI.selo(origem.logistica)}`;
-  desenharMercado(mercado);
-  desenharLogistica(logistica);
+async function atualizarTudo() {
+  if (atualizando) return;
+  atualizando = true;
+  const botao = $("btn-atualizar");
+  botao.disabled = true;
+  botao.classList.add("girando");
+
+  try {
+    const { mercado, logistica, origem } = await carregarDados();
+    falhou = false;
+    dadosMercado = mercado;
+    $("selo-fonte").innerHTML = `
+      <span class="rot">Mercado</span> ${UI.selo(origem.mercado)}
+      <span class="rot">Logística</span> ${UI.selo(origem.logistica)}`;
+    desenharMercado(mercado);
+    desenharLogistica(logistica);
+  } catch (e) {
+    falhou = true;
+  }
+  marcarHora();
+
+  atualizando = false;
+  botao.disabled = false;
+  botao.classList.remove("girando");
+}
+
+function iniciarAuto() {
+  pararAuto();
+  timerAuto = setInterval(atualizarTudo, INTERVALO_MS);
+}
+function pararAuto() {
+  if (timerAuto) clearInterval(timerAuto);
+  timerAuto = null;
+}
+
+// Troca de período do gráfico de preço: redesenha com os dados já recebidos
+document.querySelectorAll("#periodo button").forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll("#periodo button").forEach((x) => x.classList.remove("on"));
+    b.classList.add("on");
+    periodoMercado = Number(b.dataset.d);
+    if (dadosMercado) desenharPreco(dadosMercado.serie_precos || [], periodoMercado);
+  };
 });
+
+$("btn-atualizar").addEventListener("click", () => {
+  atualizarTudo();
+  iniciarAuto();
+});
+
+// Aba em segundo plano: pausa. Ao voltar, atualiza na hora e retoma.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pararAuto();
+  } else {
+    atualizarTudo();
+    iniciarAuto();
+  }
+});
+
+// Início
+UI.carregando($("l-linhas"), "Carregando embarques...");
+atualizarTudo();
+iniciarAuto();
