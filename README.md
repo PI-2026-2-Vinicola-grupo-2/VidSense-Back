@@ -29,7 +29,7 @@ VidSense-Front/
 │   └── logo-icone.svg / .png
 └── js/
     ├── api.js            # URL da API, apiFetch, sessão e escapeHTML
-    ├── ui.js             # Padrões visuais: carregando, erro, vazio e selo de origem
+    ├── ui.js             # Padrões visuais: carregando, erro, vazio e selos de origem
     ├── layout.js         # Menu lateral, regras de acesso por perfil e aviso de acesso negado
     ├── app.js            # Dashboard
     ├── historico.js
@@ -42,9 +42,11 @@ VidSense-Front/
     └── login.js
 ```
 
-## Como executar
+## Acesso à aplicação
 
-Não há dependências para instalar.
+A versão publicada está disponível em: **[inserir URL do front publicado]**
+
+Para executar localmente, não há dependências para instalar:
 
 1. Abra a pasta no VS Code.
 2. Instale a extensão **Live Server**.
@@ -61,7 +63,7 @@ A URL do back-end fica em `js/api.js`:
 const API_BASE = "https://vidsense-back.onrender.com";
 ```
 
-O back-end libera a origem `http://127.0.0.1:5500` no CORS. Se o front for publicado em outro endereço, esse endereço precisa ser adicionado à variável `CORS_ORIGINS` do back.
+O back-end libera as origens listadas na variável `CORS_ORIGINS`. Ela precisa incluir `http://127.0.0.1:5500` (desenvolvimento) e a URL pública do front (produção). Sem isso, o navegador bloqueia as chamadas.
 
 ## Perfis e acesso
 
@@ -109,16 +111,17 @@ Todas as telas seguem o mesmo padrão, definido em `js/ui.js`:
 - **Lista vazia:** mensagem padrão quando não há itens para mostrar.
 - **Selo de origem:**
   - **Dados da API:** vieram do back-end.
+  - **Dados simulados:** gerados pelo back-end, conforme o RF03 permite (usado no mercado).
   - **Estimativa simulada:** a previsão ainda não usa histórico suficiente.
-  - **Dados de exemplo:** valores fictícios, usados enquanto a API não existe.
+  - **Dados de exemplo:** valores fictícios do próprio front, usados enquanto a API não existe (logística e relatórios).
   - **Indisponível:** a chamada falhou.
 
 ## Atualização dos dados
 
-- **Dashboard:** busca os dados a cada 30 segundos e tem o botão **Atualizar** para buscar na hora. A linha "Última leitura" recalcula a idade da leitura a cada 15 segundos, sem recarregar a página. Passados 60 minutos, o dashboard passa a mostrar o aviso "Sem dados recentes" e o selo "Dados antigos da API".
-- **Alertas:** busca a cada 30 segundos, com o mesmo comportamento de pausa em segundo plano.
-- **Demais telas:** carregam os dados ao abrir. Atualização automática e botão **Atualizar** ainda não foram implementados nelas.
-- A atualização pausa quando a aba fica em segundo plano e retoma ao voltar.
+- **Dashboard:** busca os dados a cada 30 segundos e tem o botão **Atualizar**. A linha "Última leitura" recalcula a idade da leitura a cada 15 segundos, sem recarregar a página. Passados 60 minutos, o dashboard mostra o aviso "Sem dados recentes" e o selo "Dados antigos da API".
+- **Histórico, Previsão e Mercado:** atualizam a cada 30 segundos e têm o botão **Atualizar**.
+- **Alertas:** atualiza automaticamente a cada 30 segundos, sem botão.
+- Em todas as telas, a atualização pausa quando a aba fica em segundo plano e retoma ao voltar.
 
 ## Controle de acesso e avisos
 
@@ -130,10 +133,12 @@ Todas as telas seguem o mesmo padrão, definido em `js/ui.js`:
 
 - **Sensor parado:** o ESP32 ainda não está montado. A última leitura do canal ThingSpeak é de 30/10, então o dashboard mostra o aviso de dados antigos.
 - **Umidade do solo:** o sensor ainda não está instalado. Quando estiver, o valor deve chegar no `field3` do canal, e o card passa a mostrar o dado.
-- **Logística:** usa dados de exemplo, identificados com selo.
-- **Relatórios:** usam dados de exemplo, identificados com selo.
+- **Mercado:** os dados são simulados pelo back-end, conforme o RF03 permite.
+- **Logística:** usa dados de exemplo, identificados com selo. A API de logística é a próxima etapa.
+- **Relatórios:** usam dados de exemplo, identificados com selo. Os logs de acesso ainda não são gravados no back.
 - **Previsão:** a janela de colheita é uma estimativa simulada, até existir histórico suficiente.
-- **Marcação de "lido" nos alertas:** fica guardada na sessão do navegador, e não no servidor.
+- **Marcação de "lido" nos alertas:** fica guardada no navegador, e não no servidor.
+- **Configurações:** são visuais e não são gravadas no servidor.
 - **Primeiro acesso:** o back-end está no plano gratuito do Render, que pode levar cerca de 50 segundos para responder depois de um período parado.
 
 ## Status
@@ -141,22 +146,21 @@ Todas as telas seguem o mesmo padrão, definido em `js/ui.js`:
 - [x] Login e controle de sessão
 - [x] Dashboard com dados da API, atualização automática e botão Atualizar
 - [x] Última leitura com idade atualizada automaticamente
-- [x] Histórico com gráfico e filtro por status
-- [x] Previsão de colheita (estimativa)
+- [x] Histórico com gráfico, filtro por status e botão Atualizar
+- [x] Previsão de colheita (estimativa), com botão Atualizar
 - [x] Alertas e histórico de alertas do servidor
-- [x] Mercado com dados simulados da API
+- [x] Mercado com dados simulados da API, com botão Atualizar
 - [x] Logística com dados de exemplo
 - [x] Relatórios com dados de exemplo, restritos ao administrador
 - [x] Usuários: listar, cadastrar e alterar perfil
 - [x] Configurações
 - [x] Padronização visual das telas (`ui.js`)
 - [x] Controle de acesso por perfil com aviso
-- [X] Atualização automática e botão Atualizar nas demais telas
+- [x] Deploy do front-end
 - [ ] Logística com dados reais
 - [ ] Relatórios com dados reais
 - [ ] Configurações gravadas no servidor
 - [ ] Marcação de "lido" gravada no servidor
-- [ ] Deploy do front-end
 
 ## Repositórios relacionados
 
