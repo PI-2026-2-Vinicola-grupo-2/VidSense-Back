@@ -6,8 +6,9 @@ const INTERVALO_MS = 30000; // 30 segundos
 
 /* =====================================================================
    FONTE DOS DADOS
-   Mercado vem da API (/mercado/resumo), que hoje devolve dados simulados.
-   Logística continua com dados de exemplo até existir a API dela.
+   Mercado vem da API (/mercado/resumo), que hoje devolve dados simulados
+   (selo "Dados simulados"). Logística continua com dados de exemplo
+   (selo "Dados de exemplo") até existir a API dela.
    Se a API de mercado falhar, a página usa os dados de exemplo.
    ===================================================================== */
 const USAR_DADOS_EXEMPLO = false;
@@ -81,8 +82,8 @@ async function carregarDados() {
       const resposta = await apiFetch(ENDPOINT_MERCADO);
       if (resposta) {
         mercado = resposta;
-        // Dados simulados no back são apresentados como exemplo, para não parecer medição real
-        origemMercado = resposta.origem === "simulado" ? "exemplo" : "api";
+        // Simulado no back: rótulo "Dados simulados". Quando vier de fonte real: "Dados da API"
+        origemMercado = resposta.origem === "simulado" ? "dados_simulados" : "api";
       }
     } catch (e) {
       console.warn("API de mercado indisponível, usando dados de exemplo:", e.message);

@@ -7,10 +7,11 @@
 
   // Selo que indica de onde vêm os dados de uma tela ou card
   const ORIGENS = {
-    api:      { texto: "Dados da API",         classe: "ok" },
-    exemplo:  { texto: "Dados de exemplo",     classe: "warn" },
-    simulado: { texto: "Estimativa simulada",  classe: "warn" },
-    indisp:   { texto: "Indisponível",         classe: "inf" },
+    api:            { texto: "Dados da API",         classe: "ok" },
+    exemplo:        { texto: "Dados de exemplo",     classe: "warn" },
+    dados_simulados:{ texto: "Dados simulados",      classe: "warn" },
+    simulado:       { texto: "Estimativa simulada",  classe: "warn" },
+    indisp:         { texto: "Indisponível",         classe: "inf" },
   };
   function selo(origem) {
     const o = ORIGENS[origem] || ORIGENS.indisp;
