@@ -1,36 +1,36 @@
-# Vinícola — Backend
+# VidSense · Back-end
 
-API REST do **Projeto Integrador — Inteligência de Dados no Vale do São Francisco**.
+API REST do Projeto Integrador **VidSense**, um sistema de monitoramento climático e logístico para o vinhedo, no Vale do São Francisco.
 
-O backend é responsável pela autenticação dos usuários, controle de acesso, disponibilização dos dados climáticos e comunicação com os serviços utilizados pela solução.
+O back-end cuida da autenticação, do controle de acesso por perfil, da leitura e validação dos dados climáticos do ThingSpeak, da emissão de alertas, da estimativa da janela de colheita, dos dados de mercado e da gestão de usuários.
 
 ## Visão geral
 
-O backend foi desenvolvido com **Python e FastAPI** e está hospedado em produção no **Render**.
-
-O banco de dados utilizado em produção é o **PostgreSQL do Supabase**.
+O back-end foi desenvolvido com **Python e FastAPI** e está hospedado em produção no **Render**. O banco de dados em produção é o **PostgreSQL do Supabase**.
 
 ```text
-ESP32 + DHT11
+ESP32 + DHT
       │
-      │ MQTT
+      │ publica no canal
       ▼
-ThingSpeak
+ThingSpeak (canal 3500405)
       │
-      │ API REST
+      │ API REST (sincronização)
       ▼
 FastAPI — Render
       │
-      ├── JWT
-      ├── RBAC
-      ├── Rate Limiting
+      ├── JWT (autenticação)
+      ├── RBAC (perfis)
+      ├── Rate limiting
+      ├── Validação dos dados (RF05)
+      ├── Alertas (RF09)
       └── SQLAlchemy
       │
       ▼
 Supabase PostgreSQL
       │
       ▼
-Frontend
+Frontend (HTML/CSS/JS)
 ```
 
 ## Produção
@@ -41,140 +41,211 @@ Frontend
 https://vidsense-back.onrender.com
 ```
 
+### Documentação interativa
+
+```text
+https://vidsense-back.onrender.com/docs
+```
+
 ### Banco de dados
 
-O banco de produção é fornecido pelo **Supabase**, utilizando PostgreSQL.
+O banco de produção é fornecido pelo **Supabase**, com PostgreSQL. As credenciais não ficam no código-fonte: no ambiente de produção, elas são configuradas no painel do Render.
 
-As credenciais de conexão não ficam no código-fonte. No ambiente de produção, as variáveis necessárias devem ser configuradas no painel do Render.
-
-> Não publique no GitHub a senha do banco, a chave JWT, API Keys ou qualquer outro secret.
+> Não publique no GitHub a senha do banco, a chave JWT, as chaves de API ou qualquer outro secret.
 
 ## Stack
 
-- **Python 3.11**
-- **FastAPI** — criação da API REST
-- **Uvicorn** — servidor ASGI
-- **SQLAlchemy** — acesso ao banco de dados
-- **PostgreSQL** — banco de dados
-- **Supabase** — serviço de banco PostgreSQL utilizado em produção
-- **python-jose** — JWT
-- **Passlib / bcrypt** — hash e verificação de senhas
-- **SlowAPI** — rate limiting
-- **Pydantic / Pydantic Settings** — validação e configuração
-- **Requests** — integração com a API do ThingSpeak
-- **Pytest** — testes
-- **GitHub Actions** — integração contínua
+- **Python 3.11+**
+- **FastAPI**: criação da API REST
+- **Uvicorn**: servidor ASGI
+- **SQLAlchemy**: acesso ao banco
+- **PostgreSQL** (Supabase): banco em produção
+- **python-jose**: JWT
+- **bcrypt**: hash de senhas
+- **SlowAPI**: limite de requisições
+- **Pydantic / Pydantic Settings**: validação e configuração
+- **Requests**: integração com o ThingSpeak
+- **cryptography (Fernet)**: criptografia de dados sensíveis
+- **Pytest**: testes automatizados
+- **GitHub Actions**: integração contínua
 
 ## Funcionalidades
 
 ### Autenticação
 
-O sistema possui autenticação baseada em JWT.
+Login com e-mail e senha. Em caso de sucesso, a API devolve um token JWT com o perfil e a organização do usuário. Em caso de falha, a resposta é sempre a mesma ("E-mail ou senha inválidos"), para não revelar quais contas existem.
 
-O login valida o e-mail e a senha do usuário e retorna um token contendo informações necessárias para identificar o usuário e seu perfil.
+### Controle de acesso (RBAC)
 
-### Controle de acesso — RBAC
-
-O backend trabalha com três perfis:
+Três perfis:
 
 - `produtor_exportador`
 - `analista_dados`
 - `administrador`
 
-As permissões são verificadas no backend, impedindo que o frontend seja o responsável pela autorização real.
+A permissão é verificada no back-end, pela dependência `require_role(...)`, em cada rota restrita. O front só esconde links; quem bloqueia de fato é a API.
 
 **Matriz de permissões** (✅ 200 permitido · ⛔ 403 negado · 🔒 401 sem login):
 
 | Rota | produtor_exportador | analista_dados | administrador | sem token |
 |---|:-:|:-:|:-:|:-:|
-| `GET /alertas` | ✅ | ✅ | ✅ | 🔒 |
-| `GET /previsao/janela-colheita` | ✅ | ✅ | ✅ | 🔒 |
+| `GET /clima/atual` | ✅ | ✅ | ✅ | ✅ |
 | `GET /clima/historico` | ⛔ | ✅ | ✅ | 🔒 |
 | `POST /clima/sincronizar` | ⛔ | ⛔ | ✅ | 🔒 |
+| `GET /alertas` | ✅ | ✅ | ✅ | 🔒 |
+| `GET /alertas/historico` | ✅ | ✅ | ✅ | 🔒 |
+| `GET /previsao/janela-colheita` | ✅ | ✅ | ✅ | 🔒 |
+| `GET /mercado/resumo` | ✅ | ✅ | ✅ | 🔒 |
+| `GET /admin/usuarios` | ⛔ | ⛔ | ✅ | 🔒 |
+| `POST /admin/usuarios` | ⛔ | ⛔ | ✅ | 🔒 |
+| `PATCH /admin/usuarios/{id}/perfil` | ⛔ | ⛔ | ✅ | 🔒 |
+| `POST /clientes` | ⛔ | ⛔ | ✅ | 🔒 |
+| `GET /clientes` | ⛔ | ✅ | ✅ | 🔒 |
+| `GET /clientes/{id}` | ⛔ | ⛔ | ✅ | 🔒 |
 
-**Como funciona:** o login coloca o `role` dentro do JWT assinado; a dependência `require_role(...)` (em `app/core/security.py`) lê o token em cada requisição e responde `401` se não houver login válido ou `403` se o perfil não estiver na lista da rota.
+**Como funciona:** o login coloca o `role` dentro do JWT assinado. A dependência `require_role(...)` lê o token em cada requisição e responde `401` se não houver login válido, ou `403` se o perfil não estiver na lista da rota.
 
-**Demonstração do 403 (sem usar o front-end):**
+**Demonstração do 403 (sem o front-end):**
 
 ```bash
 # 1) login como produtor e guarda o token
 TOKEN=$(curl -s -X POST $API/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"produtor@exemplo.com","senha":"********"}' | python -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
 
-# 2) acesso negado -> HTTP 403 {"detail":"Sem permissão para este recurso"}
-curl -i $API/clima/historico?horas=24 -H "Authorization: Bearer $TOKEN"
+# 2) acesso negado -> HTTP 403
+curl -i "$API/clima/historico?horas=24" -H "Authorization: Bearer $TOKEN"
 
-# 3) mesma rota com token de analista/admin -> HTTP 200
+# 3) mesma rota com token de analista ou administrador -> HTTP 200
 ```
 
-Os testes automatizados da matriz estão em `app/tests/test_rbac.py` (`pytest app/tests/test_rbac.py -v`).
+Os testes da matriz estão em `app/tests/test_rbac.py`.
+
+### Isolamento entre organizações
+
+Cada usuário e cada cliente pertence a uma **organização** (coluna `organizacao`). No login, a organização é gravada no token JWT (claim `org`), e as rotas leem a organização **do token assinado**, nunca do corpo da requisição.
+
+- `GET /clientes` e `GET /clientes/{id}` só retornam clientes da organização do usuário. Cliente de outra organização responde `404`, sem revelar que existe.
+- `POST /clientes` grava o cliente na organização do administrador que o cadastra.
+- As rotas de `/admin/usuarios` só enxergam e alteram usuários da própria organização.
+- Dados climáticos, previsão, alertas e mercado são compartilhados entre organizações, pois não pertencem a um cliente.
+- Tokens emitidos antes dessa mudança não têm a organização e recebem `401` nas rotas acima. Basta fazer login de novo.
+
+**Migração do banco existente.** Execute no SQL Editor do Supabase **antes** do deploy. É compatível com a versão anterior do código:
+
+```sql
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS organizacao VARCHAR NOT NULL DEFAULT 'org-a';
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS organizacao VARCHAR NOT NULL DEFAULT 'org-a';
+CREATE INDEX IF NOT EXISTS ix_usuarios_organizacao ON usuarios (organizacao);
+CREATE INDEX IF NOT EXISTS ix_clientes_organizacao ON clientes (organizacao);
+```
+
+Limitação: o cadastro público aceita o campo `organizacao`. Em produção, o vínculo deveria ser feito por convite ou pelo administrador.
+
+### Criptografia de dados sensíveis
+
+O documento do cliente (`POST /clientes`) é cifrado com **Fernet** (AES-128-CBC + HMAC-SHA256) antes de ser gravado em `clientes.documento_cifrado`. A chave fica na variável `ENCRYPTION_KEY` (painel do Render ou `.env` local), nunca no código.
+
+Para gerar uma chave:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Guarde a chave com cuidado: sem ela, os dados cifrados não podem ser recuperados, e trocá-la impede a leitura dos registros antigos. Sem `ENCRYPTION_KEY` configurada, as rotas de clientes respondem `503`.
+
+A listagem (`GET /clientes`) mostra o documento **mascarado**. O detalhe (`GET /clientes/{id}`) decifra o documento apenas para exibição, e só para o administrador.
 
 ### Rate limiting
 
-Algumas rotas possuem limitação de requisições para reduzir abuso e tentativas excessivas de acesso.
+Algumas rotas têm limite de requisições para reduzir abuso e tentativas excessivas de acesso. O login é limitado a 10 por minuto e o cadastro a 5 por minuto, por origem.
 
 ### CORS
 
-As origens permitidas são configuradas através da variável `CORS_ORIGINS`.
+As origens permitidas são definidas na variável `CORS_ORIGINS`. Ela precisa incluir a origem local do front (`http://127.0.0.1:5500`) e a URL pública do front em produção.
 
 ### HTTPS
 
-Em ambiente de produção, o backend pode redirecionar requisições HTTP para HTTPS através da configuração de produção.
+Em produção, o back-end redireciona requisições HTTP para HTTPS, quando a variável `ENVIRONMENT` está como `production`.
+
+### Tratamento dos dados (RF05)
+
+Antes de gravar uma leitura do ThingSpeak, o sistema valida:
+
+- **Identificador, data, temperatura e umidade** precisam estar presentes. Leituras sem algum desses campos são descartadas.
+- **Faixas aceitas:** temperatura entre -10 e 60 °C, umidade entre 0 e 100%.
+- **Duplicatas:** a mesma leitura repetida no lote é descartada, e leituras já gravadas não são inseridas de novo.
+- **Umidade do solo** fora da faixa é tratada como ausente, sem descartar a leitura inteira.
+
+O total de leituras descartadas é registrado no log.
+
+### Alertas (RF09)
+
+Os alertas são calculados sobre a leitura mais recente:
+
+- **Risco:** umidade alta ou baixa, temperatura alta ou baixa, solo seco (quando `ALERTA_SOLO_SECO` está configurado).
+- **Condição ideal de colheita (janela ideal):** temperatura e umidade dentro da faixa favorável. Aparece como alerta informativo.
+- **Sem leitura recente:** quando a última leitura passa de `STALE_MINUTES`, o sistema informa a falta de dados em vez de alertar.
+
+Os alertas de risco e de janela ideal são gravados na tabela `alertas_emitidos`, uma única vez cada, usando uma chave estável. Isso acontece na sincronização das leituras, mesmo que ninguém consulte a tela. A rota `GET /alertas/historico` devolve esse histórico.
+
+### Mercado (RF03)
+
+`GET /mercado/resumo` devolve preço por kg, variação do dia, demanda por destino e uma série de 90 dias. Os dados são **simulados** e gerados uma única vez no banco (tabela `dados_mercado`). A resposta traz `"origem": "simulado"`, e o front identifica isso na tela.
+
+### Previsão da janela de colheita
+
+`GET /previsao/janela-colheita` devolve uma estimativa de 7 dias, com temperatura, umidade e pontuação para colheita. A rota é **provisória**: usa médias do histórico e regras de pontuação, não um modelo preditivo. Com menos de sete dias de histórico, a confiança fica nula e os valores são ilustrativos.
 
 ## Endpoints
 
 | Endpoint | Método | Acesso | Descrição |
 |---|---|---|---|
 | `/health` | GET | Público | Verifica se a API está disponível |
-| `/auth/register` | POST | Público | Cria uma conta de usuário |
-| `/auth/login` | POST | Público | Realiza autenticação |
-| `/clima/atual` | GET | Público | Retorna a última leitura climática |
-| `/clima/historico` | GET | `analista_dados`, `administrador` | Retorna o histórico; aceita `horas` de 1 a 720 e `resultados` |
+| `/auth/register` | POST | Público (somente produtor) | Cria conta de produtor |
+| `/auth/login` | POST | Público (10 por minuto) | Autentica e devolve o JWT |
+| `/clima/atual` | GET | Público | Última leitura, com indicação de defasagem |
+| `/clima/historico` | GET | `analista_dados`, `administrador` | Histórico; aceita `horas` de 1 a 720 |
 | `/clima/sincronizar` | POST | `administrador` | Sincroniza leituras do ThingSpeak sem duplicar `entry_id` |
-| `/admin/usuarios` | GET | `administrador` | Lista usuários (RF12), sem expor o hash da senha |
-| `/admin/usuarios/{id}/perfil` | PATCH | `administrador` | Altera o perfil de um usuário (RF12); o admin não altera o próprio perfil |
-| `/clientes` | POST | `administrador` | Cadastra cliente; o documento é **cifrado** antes de ir ao banco |
-| `/clientes` | GET | `analista_dados`, `administrador` | Lista clientes com o documento **mascarado** |
-| `/clientes/{id}` | GET | `administrador` | Detalhe do cliente; o documento é **decifrado** só para exibição |
-| `/alertas` | GET | Autenticado | Retorna alertas calculados sobre a última leitura |
-| `/previsao/janela-colheita` | GET | Autenticado | Retorna projeção provisória da janela de colheita |
+| `/alertas` | GET | Autenticado | Alertas calculados sobre a última leitura |
+| `/alertas/historico` | GET | Autenticado | Alertas emitidos e gravados |
+| `/previsao/janela-colheita` | GET | Autenticado | Estimativa da janela de colheita |
+| `/mercado/resumo` | GET | Autenticado | Preço, demanda e série de 90 dias (simulados) |
+| `/admin/usuarios` | GET | `administrador` | Lista usuários da organização, sem expor o hash da senha |
+| `/admin/usuarios` | POST | `administrador` | Cadastra usuário de qualquer perfil |
+| `/admin/usuarios/{id}/perfil` | PATCH | `administrador` | Altera o perfil; o administrador não altera a própria conta |
+| `/clientes` | POST | `administrador` | Cadastra cliente; o documento é cifrado |
+| `/clientes` | GET | `analista_dados`, `administrador` | Lista clientes, com documento mascarado |
+| `/clientes/{id}` | GET | `administrador` | Detalhe do cliente, com documento decifrado para exibição |
 
-A documentação interativa do FastAPI fica disponível em:
+A documentação interativa fica em `/docs`.
 
-```text
-https://vinicola-back.onrender.com/docs
-```
+## Integração com o ThingSpeak
 
-## Integração com ThingSpeak
+O back-end lê o canal climático do ThingSpeak para obter as leituras enviadas pelo dispositivo IoT.
 
-O backend consulta o canal climático do ThingSpeak para obter as leituras enviadas pelo dispositivo IoT.
-
-Canal utilizado:
-
-```text
-3500405
-```
-
-Os campos utilizados atualmente representam:
+Canal utilizado: **3500405**
 
 | Campo | Informação |
 |---|---|
 | `field1` | Temperatura |
-| `field2` | Umidade |
+| `field2` | Umidade do ar |
+| `field3` | Umidade do solo (opcional; ainda sem sensor instalado) |
 
-A integração está implementada em:
+A integração fica em `app/services/thingspeak_client.py`. A sincronização das leituras fica em `app/services/ingestion_service.py`.
 
-```text
-app/services/thingspeak_client.py
-```
+## Banco de dados: Supabase
 
-## Banco de dados — Supabase
+O back-end usa SQLAlchemy para se comunicar com o PostgreSQL. As tabelas são criadas na inicialização da API.
 
-O backend utiliza SQLAlchemy para comunicação com o PostgreSQL.
+| Tabela | Conteúdo |
+|---|---|
+| `usuarios` | Contas, com senha em hash (bcrypt) e organização |
+| `clientes` | Clientes, com documento cifrado e organização |
+| `leituras_climaticas` | Leituras sincronizadas do ThingSpeak |
+| `alertas_emitidos` | Alertas de risco e de janela ideal, gravados uma vez cada |
+| `dados_mercado` | Série de preços e demanda simulada |
 
-Em produção, o PostgreSQL é disponibilizado pelo Supabase. A aplicação recebe os dados de conexão por variáveis de ambiente configuradas no Render.
-
-Variáveis utilizadas pelo projeto:
+Variáveis de conexão:
 
 | Variável | Finalidade |
 |---|---|
@@ -202,6 +273,7 @@ DB_PORT=5432
 DB_NAME=
 DB_USER=
 DB_PASSWORD=
+ENCRYPTION_KEY=
 ENVIRONMENT=development
 ALERTA_UMIDADE_ALTA=80
 ALERTA_UMIDADE_BAIXA=40
@@ -211,17 +283,14 @@ STALE_MINUTES=60
 ALERTA_SOLO_SECO=
 ```
 
-Em produção, os valores devem ser configurados diretamente no ambiente do Render.
+Em produção, os valores devem ser configurados no próprio Render. Não deixe variáveis numéricas cadastradas sem valor: uma variável vazia faz o serviço falhar ao iniciar.
 
-Os limiares de alerta são provisórios e devem ser validados com um técnico de campo.
-A previsão da janela de colheita é explicitamente provisória/simulada: usa médias
-do histórico disponível e não é um modelo preditivo. Com menos de sete dias de
-histórico, a confiança fica nula e os valores devem ser tratados como ilustrativos.
+Os limiares de alerta e a faixa da janela ideal são **provisórios** e devem ser validados com um técnico de campo.
 
 ## Estrutura do projeto
 
 ```text
-Vinicola-Back/
+VidSense-Back/
 ├── main.py
 ├── requirements.txt
 ├── .env.example
@@ -230,27 +299,22 @@ Vinicola-Back/
 │   └── workflows/
 │       └── ci.yml
 ├── app/
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── database.py
-│   │   ├── rate_limit.py
-│   │   └── security.py
-│   ├── models/
-│   │   ├── db_models.py
-│   │   └── usuario.py
+│   ├── core/            # configuração, banco, rate limit, segurança e criptografia
+│   ├── models/          # modelos do banco e schemas Pydantic
 │   ├── routers/
-│   │   ├── auth.py
-│   │   └── clima.py
+│   │   ├── admin.py     # gestão de usuários (RF12)
+│   │   ├── alertas.py   # alertas e histórico de alertas (RF09)
+│   │   ├── auth.py      # login e cadastro
+│   │   ├── clientes.py  # clientes, com documento cifrado
+│   │   ├── clima.py     # leitura atual, histórico e sincronização
+│   │   ├── mercado.py   # mercado simulado (RF03)
+│   │   └── previsao.py  # janela de colheita (estimativa)
 │   ├── services/
-│   │   └── thingspeak_client.py
-│   └── tests/
-│       ├── conftest.py
-│       ├── test_health.py
-│       ├── test_auth.py
-│       ├── test_clima.py
-│       ├── test_alertas.py
-│       ├── test_previsao.py
-│       └── test_thingspeak.py
+│   │   ├── alertas_service.py    # regras de alerta e registro no histórico
+│   │   ├── ingestion_service.py  # sincronização e tratamento dos dados (RF05)
+│   │   ├── mercado_service.py    # série simulada de mercado
+│   │   └── thingspeak_client.py  # leitura do canal
+│   └── tests/           # testes automatizados
 └── scripts/
     └── benchmark_rbac.py
 ```
@@ -261,14 +325,14 @@ Vinicola-Back/
 
 ```bash
 git clone <URL_DO_REPOSITORIO>
-cd Vinicola-Back
+cd VidSense-Back
 ```
 
-### 2. Criar ambiente virtual
+### 2. Criar o ambiente virtual
 
 Windows:
 
-```bash
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 ```
@@ -280,7 +344,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Instalar dependências
+### 3. Instalar as dependências
 
 ```bash
 pip install -r requirements.txt
@@ -288,9 +352,7 @@ pip install -r requirements.txt
 
 ### 4. Configurar o `.env`
 
-Crie o arquivo `.env` a partir do `.env.example` e informe as credenciais necessárias.
-
-Para utilizar o banco de produção, devem ser utilizados os dados de conexão fornecidos pelo Supabase. Não coloque esses dados no Git.
+Crie o arquivo `.env` a partir do `.env.example` e preencha as variáveis. Não coloque o `.env` no Git.
 
 ### 5. Iniciar a API
 
@@ -298,129 +360,84 @@ Para utilizar o banco de produção, devem ser utilizados os dados de conexão f
 uvicorn main:app --reload
 ```
 
-A API ficará disponível em:
-
-```text
-http://localhost:8000
-```
-
-Documentação:
-
-```text
-http://localhost:8000/docs
-```
+A API fica em `http://localhost:8000`, e a documentação em `http://localhost:8000/docs`.
 
 ## Testes
 
-Execute:
+Execute, com o ambiente virtual ativo:
 
-```powershell
-.venv\Scripts\pytest -v
+```bash
+python -m pytest app/tests -q
 ```
 
-Os testes usam SQLite em memória, desativam o rate limit e substituem o cliente
-ThingSpeak para não depender de acesso à internet. Eles também são executados
-pelo GitHub Actions conforme a configuração de CI do projeto.
+Os testes usam SQLite em memória, desativam o rate limit e substituem o cliente do ThingSpeak, então não dependem de internet. Eles também rodam no GitHub Actions a cada alteração.
+
+Os testes cobrem: autenticação, controle de acesso por perfil, senhas em hash, secrets, isolamento entre organizações, criptografia, clima, alertas, sincronização de alertas, tratamento dos dados, previsão, mercado, administração de usuários, integração com o ThingSpeak e a rota de saúde.
 
 ## Deploy no Render
 
-O backend é hospedado no Render.
-
-De forma geral, o serviço deve utilizar:
+O back-end é hospedado no Render. A configuração do serviço é:
 
 ```text
 Build: pip install -r requirements.txt
 Start: uvicorn main:app --host 0.0.0.0 --port $PORT
 ```
 
-As variáveis de ambiente de produção devem ser cadastradas no próprio Render.
-
-O banco utilizado pelo serviço em produção é o PostgreSQL do Supabase.
+As variáveis de ambiente de produção devem ser cadastradas no próprio Render, e o banco é o PostgreSQL do Supabase.
 
 ## Segurança
 
 Controles presentes no projeto:
 
-- autenticação JWT;
-- hash de senhas;
-- RBAC;
-- rate limiting;
+- autenticação JWT, com expiração de 60 minutos;
+- hash de senhas com bcrypt;
+- RBAC aplicado no back-end, com 401 e 403;
+- isolamento de dados por organização, com a organização lida do token;
+- criptografia de documentos de clientes com Fernet;
+- limite de requisições em login e cadastro;
 - CORS configurável;
 - secrets por variáveis de ambiente;
-- HTTPS em produção;
-- validação através de Pydantic.
+- redirecionamento para HTTPS em produção;
+- validação de entrada com Pydantic.
 
 Nunca devem ser versionados:
 
 - `.env`;
-- senhas;
-- JWT Secret;
+- senhas, inclusive as de teste;
+- chave JWT;
+- chave de criptografia (`ENCRYPTION_KEY`);
 - credenciais do Supabase/PostgreSQL;
-- API Keys do ThingSpeak;
-- credenciais MQTT.
+- chaves do ThingSpeak.
 
 ## Status atual
 
 - [x] API FastAPI
 - [x] Autenticação JWT
-- [x] RBAC
+- [x] RBAC (perfis e 401/403)
+- [x] Isolamento entre organizações
+- [x] Criptografia de documentos de clientes
 - [x] Rate limiting
 - [x] CORS
-- [x] Integração com ThingSpeak
-- [x] Modelo de usuário no banco
+- [x] Integração com o ThingSpeak
+- [x] Tratamento e validação dos dados (RF05)
+- [x] Alertas de risco e de janela ideal, com histórico (RF09)
+- [x] Mercado com dados simulados (RF03)
+- [x] Gestão de usuários: listar, cadastrar e alterar perfil (RF12)
 - [x] PostgreSQL em produção via Supabase
 - [x] API hospedada no Render
-- [x] Testes automatizados de autenticação, clima, alertas, previsão e ThingSpeak
+- [x] Testes automatizados
 - [x] CI com GitHub Actions
-- [x] Persistência das leituras climáticas via sincronização sob demanda
-- [ ] Ingestão automática contínua das leituras
+- [ ] Ingestão automática contínua das leituras (hoje a sincronização ocorre sob demanda e nas consultas ao histórico)
 - [ ] Modelo preditivo de janela de colheita
-- [x] Motor de alertas integrado ao backend
+- [ ] API de logística (embarques, fretes e prazos)
+- [ ] Registro de eventos de segurança (logins, falhas e acessos negados) para o relatório
 
 ## Repositórios relacionados
 
-- **Frontend:** Vinicola-Front — dashboard web que consome esta API.
-- **IoT:** Vinicola-IoT — ESP32 + DHT11 responsável pela coleta e envio das leituras ao ThingSpeak.
-- **Banco:** Supabase PostgreSQL — banco utilizado pelo backend em produção.
+- **Front-end:** `VidSense-Front`, dashboard web que consome esta API.
+- **IoT:** ESP32 com sensor DHT e sensor de umidade do solo, publicando no canal ThingSpeak 3500405.
+- **Banco:** Supabase PostgreSQL, usado pelo back-end em produção.
 
-## Rotas integradas ao Front
+## Equipe
 
-- `GET /clima/atual` — retorna a leitura mais recente e a indicação de defasagem.
-- `GET /clima/historico?horas=24|168|720` — retorna histórico autenticado.
-- `GET /alertas` — gera alertas a partir da leitura climática atual.
-- `GET /previsao/janela-colheita` — gera uma estimativa de 7 dias usando o histórico do ThingSpeak.
-
-A rota de previsão é deliberadamente simulada: usa médias do histórico e regras de pontuação, não um modelo de Machine Learning. Ela só poderá ser substituída por um modelo preditivo após haver histórico suficiente para treinamento e validação.
-
-## Criptografia de dados sensíveis
-
-O documento do cliente (`POST /clientes`) é cifrado com **Fernet** (AES-128-CBC + HMAC-SHA256) antes de ser gravado em `clientes.documento_cifrado`. A chave fica na variável de ambiente `ENCRYPTION_KEY` (painel do Render ou `.env` local) e nunca no código.
-
-Para gerar uma chave:
-
-```bash
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-Guarde a chave com cuidado: sem ela os dados cifrados não podem ser recuperados, e trocá-la impede decifrar os registros antigos. Sem `ENCRYPTION_KEY` configurada, as rotas de clientes respondem `503`.
-
-## Isolamento entre organizações
-
-Cada usuário e cada cliente pertence a uma **organização** (coluna `organizacao`). No login, a organização do usuário é gravada no token JWT (claim `org`); as rotas leem a organização **do token assinado**, nunca do corpo da requisição.
-
-- `GET /clientes` e `GET /clientes/{id}`: só retornam clientes da organização do usuário. Cliente de outra organização responde `404` (não revela que existe).
-- `POST /clientes`: o cliente é gravado na organização do administrador que o cadastra.
-- `GET /admin/usuarios`, `POST /admin/usuarios` e `PATCH /admin/usuarios/{id}/perfil`: o administrador só enxerga e altera usuários da própria organização.
-- Dados climáticos, previsão, alertas e mercado são compartilhados entre organizações (não pertencem a um cliente).
-- Tokens emitidos antes dessa mudança não têm a organização e recebem `401` nas rotas acima: basta fazer login novamente.
-
-**Migração do banco existente** (executar no SQL Editor do Supabase **antes** do deploy; é compatível com a versão anterior do código):
-
-```sql
-ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS organizacao VARCHAR NOT NULL DEFAULT 'org-a';
-ALTER TABLE clientes ADD COLUMN IF NOT EXISTS organizacao VARCHAR NOT NULL DEFAULT 'org-a';
-CREATE INDEX IF NOT EXISTS ix_usuarios_organizacao ON usuarios (organizacao);
-CREATE INDEX IF NOT EXISTS ix_clientes_organizacao ON clientes (organizacao);
-```
-
-Limitação: o cadastro público aceita o campo `organizacao`; em produção, o vínculo deveria ser feito por convite ou pelo administrador.
+Grupo 02 · Projeto Integrador, 4º módulo ADS.
