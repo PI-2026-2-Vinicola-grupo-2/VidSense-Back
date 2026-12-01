@@ -151,7 +151,7 @@ Todas as telas seguem o mesmo padrão, definido em `js/ui.js`:
 - [x] Configurações
 - [x] Padronização visual das telas (`ui.js`)
 - [x] Controle de acesso por perfil com aviso
-- [ ] Atualização automática e botão Atualizar nas demais telas
+- [X] Atualização automática e botão Atualizar nas demais telas
 - [ ] Logística com dados reais
 - [ ] Relatórios com dados reais
 - [ ] Configurações gravadas no servidor
