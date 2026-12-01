@@ -44,7 +44,7 @@ VidSense-Front/
 
 ## Acesso à aplicação
 
-A versão publicada está disponível em: **[inserir URL do front publicado]**
+A versão publicada está disponível em: **[https://vidsense-iot.vercel.app/]**
 
 Para executar localmente, não há dependências para instalar:
 
