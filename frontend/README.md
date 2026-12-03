@@ -170,3 +170,7 @@ Todas as telas seguem o mesmo padrão, definido em `js/ui.js`:
 ## Equipe
 
 Grupo 02 · Projeto Integrador, 4º módulo ADS.
+
+## Publicação integrada
+
+A entrega de Computação em Nuvem reúne o site nesta pasta do repositório da API. Na Vercel, use esta pasta como Root Directory e a main como Production Branch. O build lê PUBLIC_API_URL, gera dist e executa os testes. Para testar localmente use npm ci, npm run build e npm test. Os detalhes de deploy, custos e monitoramento estão na seção Computação em nuvem do README da raiz.

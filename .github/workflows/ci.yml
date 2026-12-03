@@ -1,25 +1,44 @@
 name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
+on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      JWT_SECRET_KEY: chave-de-teste-para-ci
-      JWT_ALGORITHM: HS256
-      JWT_EXPIRE_MINUTES: "60"
-      THINGSPEAK_CHANNEL_ID: "3500405"
-      THINGSPEAK_READ_API_KEY: ""
-      CORS_ORIGINS: http://localhost:5500
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -r requirements.txt
-      - run: pytest
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q main.py app
+      - run: echo "JWT_SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> "$GITHUB_ENV"
+      - run: python -m pytest app/tests -q
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    concurrency:
+      group: render-production
+      cancel-in-progress: true
+    steps:
+      - name: Publicar o commit testado
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$HOOK"
+          curl -fsS -o /dev/null -X POST "${HOOK}&ref=${GITHUB_SHA}"
+      - name: Conferir a versão e a saúde da API publicada
+        env:
+          API: ${{ vars.PUBLIC_API_URL || 'https://vidsense-back.onrender.com' }}
+        run: |
+          for attempt in {1..70}; do
+            if curl -fsS --max-time 8 "${API%/}/version" | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' >/dev/null &&
+               curl -fsS --max-time 8 "${API%/}/health" | jq -e '.status == "ok"' >/dev/null; then
+              exit 0
+            fi
+            sleep 8
+          done
+          exit 1
