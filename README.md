@@ -441,3 +441,45 @@ Nunca devem ser versionados:
 ## Equipe
 
 Grupo 02 · Projeto Integrador, 4º módulo ADS.
+
+## Computação em nuvem · entrega do Grupo 02
+
+**Sistema:** https://vidsense-iot.vercel.app/ · **Saúde:** https://vidsense-back.onrender.com/health · **[Execuções no GitHub Actions](../../actions)** · **[Relatório técnico](docs/nuvem/relatorio-nuvem-vidsense.pdf)**
+
+A API está na raiz, o site em `frontend/` e o firmware em `firmware/`. A importação dos repositórios originais mantém os commits dos autores. As alterações integradas passam por pull request e a produção acompanha a main.
+
+![Comunicação entre navegador, Vercel, Render, ThingSpeak e Supabase](docs/nuvem/arquitetura.png)
+
+| Componente | Serviço | Modelo |
+|---|---|---|
+| Interface | Vercel | PaaS para build e distribuição estática |
+| API | Render | PaaS para execução do FastAPI |
+| Persistência | Supabase PostgreSQL | DBaaS, modalidade de PaaS |
+| Canal dos sensores | ThingSpeak | SaaS de telemetria |
+
+A nuvem pública multicloud permite usar uma plataforma própria para cada função. Os arquivos do site vão com o build; os dados do usuário e as medições são estruturados e ficam no PostgreSQL.
+
+### Reprodução da publicação
+
+1. No Supabase, crie o banco ou use o projeto de produção existente. Obtenha host, porta, banco e credenciais da conexão compatível com a rede do Render (session pooler quando necessário). Antes de alterar uma base existente, faça cópia e confira as migrações documentadas acima. A aplicação cria as tabelas em uma base vazia na inicialização.
+2. Para um serviço novo, conecte o repositório ao Render por Blueprint usando `render.yaml`. Para o serviço existente, confira branch, comandos, variáveis e saúde no painel, mantendo a URL atual. Defina o deploy automático nativo como Off para que apenas o Actions dispare a publicação. Configure as chaves reais no painel. Preserve as chaves existentes ao atualizar. Em um canal público do ThingSpeak, a chave de leitura é opcional.
+3. Copie o Deploy Hook desse serviço para o segredo `RENDER_DEPLOY_HOOK_URL` do ambiente GitHub **production**, em Settings → Environments. Se a URL pública da API mudar, configure também a variável `PUBLIC_API_URL` nesse ambiente. Mantenha o acesso restrito à main. O segredo nunca vai no README, nos prints ou no frontend.
+4. Na Vercel, conecte o projeto ao repositório integrado, defina a raiz como `frontend`, a produção como `main` e o preset como Other. Preserve o domínio do projeto existente. Configure a variável pública `PUBLIC_API_URL` com a URL HTTPS do Render. Em desenvolvimento use localhost; em preview prefira uma API de teste. A origem da Vercel deve estar em `CORS_ORIGINS` no Render. O arquivo `frontend/vercel.json` define instalação, build, testes e diretório de saída.
+5. Abra um PR. Os workflows CI e Site instalam dependências, fazem build e executam testes em push e PR. Ao integrar na main, o job deploy solicita o SHA testado, aguarda /version e /health. A Vercel repete o build e os testes antes de publicar. Confira o SHA no Render e no Deployment da Vercel. Para exigir os dois checks antes do merge, habilite-os na proteção da main.
+
+| Configuração | Desenvolvimento | Produção |
+|---|---|---|
+| ENVIRONMENT e CORS_ORIGINS | development e origem local | production e origem HTTPS da Vercel |
+| DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD | SQLite se o host for omitido | Conexão do projeto Supabase; PGSSLMODE=require |
+| JWT_SECRET_KEY, ENCRYPTION_KEY | Chaves locais exclusivas | Segredos persistentes no Render |
+| THINGSPEAK_CHANNEL_ID, THINGSPEAK_READ_API_KEY | Canal de teste; chave apenas se privado | Canal de produção e chave de leitura se privado |
+| PUBLIC_API_URL | Endereço da API local no ambiente do build | URL pública HTTPS no projeto Vercel |
+| RENDER_DEPLOY_HOOK_URL | Dispensável | Segredo no GitHub para um único serviço |
+
+Em desenvolvimento consulte `.env.example` da API e `frontend/.env.example`. Para executar o build do frontend com a API local no Git Bash, rode `PUBLIC_API_URL=http://localhost:8000 npm run build` em frontend e sirva o diretório dist. Na API, omita variáveis numéricas opcionais em branco. Em produção defina DB_HOST para evitar o fallback para SQLite.
+
+### Operação, recuperação e custos
+
+Abra Render → serviço → Logs e consulte /health. Relacione o horário e o código de resposta ao registro do Uvicorn. /version identifica a revisão após o primeiro deploy desta alteração. O relatório inclui captura da resposta de saúde. Para o banco Free, exporte com pg_dump em formato customizado, conserve a cópia cifrada fora do projeto e ensaie pg_restore num banco de teste. Preserve também a chave Fernet. O Pro oferece backups diários com retenção de sete dias.
+
+Estimativa acadêmica em US$/mês: para 10 usuários e um sensor, Vercel Hobby + Render Free + Supabase Free + ThingSpeak gratuito = **0**. Para 100 usuários e um sensor, Vercel Hobby (0) + Render Starter (7) + Supabase Pro com um Micro (25) + ThingSpeak gratuito (0) = **32**. A ampliação inclui disponibilidade contínua da API e backups diários, assumindo uso dentro das franquias. Premissas e capturas oficiais estão no [relatório](docs/nuvem/relatorio-nuvem-vidsense.pdf).

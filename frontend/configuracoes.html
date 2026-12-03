@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurações · VidSense</title>
+  <link rel="icon" href="imagens/logo-icone.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side card" id="menu"></aside>
+
+    <main>
+      <header class="topo">
+        <div>
+          <h1>Configurações</h1>
+          <p class="sub">Visualização local; a API ainda não possui persistência de configurações.</p>
+        </div>
+        <button class="pill" id="salvar">Salvar alterações</button>
+      </header>
+
+      <section class="grid2">
+        <article class="card">
+          <h2>Perfil</h2>
+          <div class="campo"><label for="nome">Nome</label><input id="nome" placeholder="Disponível na sessão" readonly></div>
+          <div class="campo"><label for="email">E-mail</label><input id="email" type="email" placeholder="Disponível na sessão" readonly></div>
+          <div class="campo">
+            <label for="perfil">Perfil de acesso</label>
+            <select id="perfil" disabled>
+              <option selected>Definido pela API</option>
+              <option>Analista de dados</option>
+              <option>Administrador</option>
+            </select>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Limites de alerta</h2>
+          <p class="rot" style="margin-top:0.4rem;">Definidos no backend, ainda não expostos pela API.</p>
+          <div class="campo"><label for="tmax">Temperatura máxima (°C)</label><input id="tmax" type="text" placeholder="Definido no backend" readonly></div>
+          <div class="campo"><label for="umax">Umidade máxima (%)</label><input id="umax" type="text" placeholder="Definido no backend" readonly></div>
+          <div class="campo"><label for="umin">Umidade mínima (%)</label><input id="umin" type="text" placeholder="Definido no backend" readonly></div>
+        </article>
+      </section>
+
+      <section class="grid2">
+        <article class="card">
+          <div class="card-head">
+            <h2>Notificações</h2>
+            <div id="origem-notif"></div>
+          </div>
+          <div class="linha"><span>Alertas por e-mail</span><input type="checkbox" class="sw" checked aria-label="Alertas por e-mail"></div>
+          <div class="linha"><span>Resumo diário do clima</span><input type="checkbox" class="sw" aria-label="Resumo diário"></div>
+          <div class="linha"><span>Aviso da janela de colheita</span><input type="checkbox" class="sw" checked aria-label="Aviso de colheita"></div>
+        </article>
+
+        <article class="card">
+          <h2>Fonte de dados</h2>
+          <div class="linha"><span>Sensor</span><strong>ESP32 + DHT</strong></div>
+          <div class="linha"><span>Canal ThingSpeak</span><strong>3500405</strong></div>
+          <div class="linha"><span>Intervalo de atualização</span><strong>Definido pelo dispositivo</strong></div>
+          <div class="linha"><span>Status</span><span id="status-fonte" class="tag inf">Consultando...</span></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status">Configurações ainda não possuem persistência na API.</div>
+
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/configuracoes.js"></script>
+</body>
+</html>

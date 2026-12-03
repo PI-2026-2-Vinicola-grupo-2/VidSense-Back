@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VidSense · Dashboard</title>
+  <link rel="icon" href="imagens/logo-icone.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="side card" id="menu"></aside>
+
+    <main>
+      <header class="topo">
+        <div>
+          <p class="data" id="data"></p>
+          <h1 id="saudacao">Olá</h1>
+          <p class="sub">Veja como está o clima no seu vinhedo agora.</p>
+        </div>
+        <div class="topo-acoes">
+          <span class="rot" id="atualizado-em" aria-live="polite"></span>
+          <button type="button" class="pill pill-claro" id="btn-atualizar">
+            <span class="icone-atualizar" aria-hidden="true">↻</span> Atualizar
+          </button>
+        </div>
+      </header>
+
+      <div id="ultima-leitura" class="ultima-leitura"></div>
+
+      <section class="kpis">
+        <article class="card kpi">
+          <p class="rot">Temperatura</p>
+          <p class="val" id="k-temp">--</p>
+          <p class="tag inf" id="k-temp-selo">Dados da API</p>
+        </article>
+        <article class="card kpi">
+          <p class="rot">Umidade do ar</p>
+          <p class="val" id="k-umi">--</p>
+          <div class="barra"><i id="k-barra"></i></div>
+        </article>
+        <article class="card kpi">
+          <p class="rot">Umidade do solo</p>
+          <p class="val" id="k-solo">--</p>
+          <p class="rot" id="k-solo-legenda" style="font-size:0.75rem; margin-top:0.3rem;"></p>
+        </article>
+        <article class="card kpi">
+          <p class="rot">Janela de colheita</p>
+          <p class="val sm" id="k-janela">--</p>
+          <p class="tag inf" id="k-janela-status">Carregando</p>
+        </article>
+        <article class="card kpi">
+          <p class="rot">Alertas ativos</p>
+          <p class="val" id="k-alertas">--</p>
+          <p class="tag inf" id="k-alertas-status">Carregando</p>
+        </article>
+      </section>
+
+      <section class="duo">
+        <article class="card">
+          <div class="card-head">
+            <h2>Clima ao longo do tempo</h2>
+            <div class="seg">
+              <button class="on" data-r="24">24 h</button>
+              <button data-r="7">7 dias</button>
+            </div>
+          </div>
+          <div class="chart"><canvas id="grafico"></canvas></div>
+        </article>
+
+        <article class="card">
+          <h2>Alertas recentes</h2>
+          <ul class="alertas" id="alertas-recentes"></ul>
+        </article>
+      </section>
+
+      <section class="card">
+        <h2>Últimas leituras</h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Horário</th><th>Temperatura</th><th>Umidade</th><th>Status</th></tr></thead>
+            <tbody id="linhas"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

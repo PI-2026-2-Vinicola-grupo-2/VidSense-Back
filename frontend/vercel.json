@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build && npm test",
+  "outputDirectory": "dist"
+}
